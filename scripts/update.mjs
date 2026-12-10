@@ -58,6 +58,14 @@ if (!known) {
   fs.writeFileSync('data/known.json', JSON.stringify(known));
   console.log('nouveaux badges:', nb.length, '| nouveaux mobis:', nf.length);
 }
+// Liste de départ (8 derniers badges publiés, d'après habbgames.fr au 10/12/2026), affichée tant que
+// le script n'a pas détecté de nouveaux badges. Les vrais nouveaux badges passent devant.
+const SEED = ['X2619', 'X2602', 'FI033', 'NB255', 'BR680', 'FI499', 'DE47L', 'PTF98'];
+{
+  const have = new Set(out.badges.map((b) => b.c));
+  for (const c of SEED) if (!have.has(c)) out.badges.push({ c, n: badges[c] || '', d: T['badge_desc_' + c] || '', t: null });
+  out.badges = out.badges.slice(0, KEEP);
+}
 out.updated = now;
 out.img = {
   badge: 'https://images.habbo.com/c_images/album1584/{c}.gif',
