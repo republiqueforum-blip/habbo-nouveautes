@@ -58,12 +58,72 @@ if (!known) {
   fs.writeFileSync('data/known.json', JSON.stringify(known));
   console.log('nouveaux badges:', nb.length, '| nouveaux mobis:', nf.length);
 }
-// Liste de départ (8 derniers badges publiés, d'après habbgames.fr au 10/12/2026), affichée tant que
+// --- Niveaux de succès (ACH_*) : les textes ne contiennent qu'un modèle par succès (« Bavard stylé %roman% »),
+// donc on repère les nouveaux niveaux en testant l'existence de leurs images, comme le font les fansites.
+const IMG = 'https://images.habbo.com/c_images/album1584/';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+const roman = (n) => { let r = ''; for (const [v, s] of ROMAN) while (n >= v) { r += s; n -= v; } return r; };
+const exists = async (code) => {
+  for (let i = 0; i < 4; i++) {
+    try {
+      const r = await fetch(IMG + code + '.gif', { method: 'HEAD' });
+      if (r.status === 200) return true;
+      if (r.status === 404 || r.status === 403) return false;
+    } catch {}
+    await sleep(500 * (i + 1));
+  }
+  throw new Error('image inaccessible : ' + code);
+};
+const achName = (code) => {
+  const m = code.match(/^(ACH_.+?)(\d+)$/);
+  if (!m) return badges[code] || '';
+  return (badges[m[1]] || '').replace('%roman%', roman(+m[2])).replace('%limit%', m[2]).trim();
+};
+const achDesc = (code) => {
+  const m = code.match(/^(ACH_.+?)(\d+)$/);
+  return m ? (T['badge_desc_' + m[1]] || '').replace(/\s*%limit%/, '').trim() : (T['badge_desc_' + code] || '');
+};
+
+const achState = readJSON('data/ach.json', null);
+const firstAch = !achState;
+const levels = achState ? achState.a : {};
+const bases = Object.keys(badges).filter((c) => c.startsWith('ACH_') && !/\d$/.test(c));
+const achNew = [];
+let achOk = true;
+try {
+  const queue = bases.slice();
+  const worker = async () => {
+    while (queue.length) {
+      const base = queue.pop();
+      let max = levels[base] || 0, n = max + 1, miss = 0;
+      const maxMiss = firstAch ? 3 : 2;
+      while (miss < maxMiss && n <= 120) {
+        if (await exists(base + n)) {
+          miss = 0;
+          if (n > max) { max = n; if (!firstAch) achNew.push({ c: base + n, n: achName(base + n), d: achDesc(base + n), t: now }); }
+        } else miss++;
+        n++;
+      }
+      levels[base] = max;
+    }
+  };
+  await Promise.all(Array.from({ length: 24 }, worker));
+} catch (e) { achOk = false; console.log('Succès : abandon (' + e.message + ')'); }
+if (achOk) {
+  fs.writeFileSync('data/ach.json', JSON.stringify({ a: levels, since: achState ? achState.since : now }));
+  console.log('succès : ' + bases.length + ' modèles, ' + achNew.length + ' nouveau(x) niveau(x)' + (firstAch ? ' (état initial)' : ''));
+  if (achNew.length) out.badges = achNew.sort((a, b) => b.c.localeCompare(a.c)).concat(out.badges || []).slice(0, KEEP);
+}
+
+// Liste de départ (8 derniers badges publiés, d'après habbgames.fr au 11/12/2026), affichée tant que
 // le script n'a pas détecté de nouveaux badges. Les vrais nouveaux badges passent devant.
-const SEED = ['X2619', 'X2602', 'FI033', 'NB255', 'BR680', 'FI499', 'DE47L', 'PTF98'];
+// Au premier passage de la détection des succès, la liste de départ est remplacée par celle-ci.
+const SEED = ['ACH_ChatStyleOwner2', 'DE11C', 'ES85E', 'X2611', 'X2620', 'X2621', 'X2622', 'X2619'];
 {
+  if (firstAch && achOk) out.badges = [];
   const have = new Set(out.badges.map((b) => b.c));
-  for (const c of SEED) if (!have.has(c)) out.badges.push({ c, n: badges[c] || '', d: T['badge_desc_' + c] || '', t: null });
+  for (const c of SEED) if (!have.has(c)) out.badges.push({ c, n: achName(c), d: achDesc(c), t: c === 'ACH_ChatStyleOwner2' ? '2026-12-11T02:20:38.000Z' : null });
   out.badges = out.badges.slice(0, KEEP);
 }
 out.updated = now;
