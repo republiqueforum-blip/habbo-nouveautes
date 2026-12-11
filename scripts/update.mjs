@@ -126,6 +126,9 @@ const SEED = ['ACH_ChatStyleOwner2', 'DE11C', 'ES85E', 'X2611', 'X2620', 'X2621'
   for (const c of SEED) if (!have.has(c)) out.badges.push({ c, n: achName(c), d: achDesc(c), t: c === 'ACH_ChatStyleOwner2' ? '2026-12-11T02:20:38.000Z' : null });
   out.badges = out.badges.slice(0, KEEP);
 }
+// Complète les noms manquants (les textes officiels arrivent parfois après les données des mobis).
+for (const f of out.furnis) if (!f.n) { f.n = nameOf(f.c); if (!f.d) f.d = descOf(f.c); }
+for (const b of out.badges) if (!b.n) { b.n = achName(b.c); if (!b.d) b.d = achDesc(b.c); }
 {
   // On ne change la date de mise à jour que si le contenu a changé (évite un enregistrement à chaque passage).
   const prev = readJSON('nouveautes.json', {});
