@@ -126,7 +126,12 @@ const SEED = ['ACH_ChatStyleOwner2', 'DE11C', 'ES85E', 'X2611', 'X2620', 'X2621'
   for (const c of SEED) if (!have.has(c)) out.badges.push({ c, n: achName(c), d: achDesc(c), t: c === 'ACH_ChatStyleOwner2' ? '2026-12-11T02:20:38.000Z' : null });
   out.badges = out.badges.slice(0, KEEP);
 }
-out.updated = now;
+{
+  // On ne change la date de mise à jour que si le contenu a changé (évite un enregistrement à chaque passage).
+  const prev = readJSON('nouveautes.json', {});
+  const sig = (o) => JSON.stringify([o.badges, o.furnis]);
+  out.updated = prev.updated && sig(prev) === sig(out) ? prev.updated : now;
+}
 out.img = {
   badge: 'https://images.habbo.com/c_images/album1584/{c}.gif',
   furni: 'https://images.habbo.com/dcr/hof_furni/{r}/{c}_icon.png',
