@@ -10,7 +10,7 @@ const VARS = [
   ['reputationcm', QG], ['reputationgn', QG], ['3_pointsgeneral', QG],
   ['5_pointagepointcm', CM], ['pointagepointpn', QG], ['pointagepointgn', QG], ['reputationpn', QG],
 ];
-const KEEP = 12; // relevés conservés (environ trois mois si un par semaine)
+const KEEP = 30; // relevés conservés (un par jour, environ un mois)
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function api(src, nom, page) {
@@ -40,6 +40,13 @@ async function lire(src, nom) {
   return out;
 }
 
+// Passage planifié : on saute si un relevé date de moins de 3 h (les deux horaires d'été/hiver peuvent se suivre).
+if (process.env.SKIP_IF_RECENT) {
+  try {
+    const l = JSON.parse(fs.readFileSync('releves.json', 'utf8')).releves.slice(-1)[0];
+    if (l && Date.now() - l.t < 3 * 3600000) { console.log('relevé récent, on saute'); process.exit(0); }
+  } catch {}
+}
 const t = Date.now();
 const v = {};
 for (const [nom, src] of VARS) { v[nom] = await lire(src, nom); await pause(350); }
