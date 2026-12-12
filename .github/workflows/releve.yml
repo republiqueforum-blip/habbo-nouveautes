@@ -1,8 +1,8 @@
 name: Relevé hebdomadaire des points
 on:
   schedule:
-    # Jeudi 00h00 à Paris : 23h00 UTC le mercredi (hiver) et 22h00 UTC (été) ; le script ignore l'exécution hors fenêtre
-    - cron: '0 22,23 * * 3'
+    # Minuit à Paris, chaque jour : 23h00 UTC (hiver) et 22h00 UTC (été) ; l'exécution hors fenêtre est ignorée
+    - cron: '0 22,23 * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -23,8 +23,10 @@ jobs:
         if: github.event_name == 'schedule'
         run: |
           H=$(TZ=Europe/Paris date +%H)
-          if [ "$H" != "00" ]; then echo "Pas la bonne heure ($H h à Paris), on saute."; echo "SKIP=1" >> $GITHUB_ENV; fi
+          if [ "$H" != "00" ] && [ "$H" != "01" ]; then echo "Pas la bonne heure ($H h à Paris), on saute."; echo "SKIP=1" >> $GITHUB_ENV; fi
       - if: env.SKIP != '1'
+        env:
+          SKIP_IF_RECENT: ${{ github.event_name == 'schedule' && '1' || '' }}
         run: node scripts/releve.mjs
       - name: Enregistrer
         if: env.SKIP != '1'
@@ -32,5 +34,4 @@ jobs:
           git config user.name "releve-bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Relevé $(date -u +%FT%TZ)"
-          git push
+          git diff --cached --quiet || { git commit -m "Relevé $(date -u +%FT%TZ)" && git pull --rebase -q && git push; }
